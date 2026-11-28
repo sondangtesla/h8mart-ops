@@ -1,0 +1,483 @@
+{
+  "name": "WF1 Stock Sync, Order Intake & Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order-created",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -496,
+        16
+      ],
+      "id": "c4e9f43e-525f-456b-b19d-614a82f2ca01",
+      "name": "Webhook order.created",
+      "webhookId": "df96021c-a37f-4a45-a38b-9bc941520d89",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "GANTI-ID-WEBHOOK-AUTH",
+          "name": "Webhook H8Mart Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Jalur B · Order masuk \nValidasi → cek stok (duplikat dulu) → Switch cukup/tipis/habis → 200/409/422. \nIdempotent: ON CONFLICT (order_id) DO NOTHING.",
+        "width": 560
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -512,
+        -240
+      ],
+      "id": "fc8facc0-614d-40cc-bbed-63e2708e7c7f",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d28645e9-2777-430a-9ba1-e3e3158dd5ec",
+              "leftValue": "={{ $json.body.event }}",
+              "rightValue": "order.created",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "1bbb9bfc-87d6-40ff-856e-0419aef51bbb",
+              "leftValue": "={{ $json.body.order_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "a1586242-bd55-45be-b5af-58866a421870",
+              "leftValue": "={{ $json.body.merchant_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "f9bf4896-3e21-4b65-9152-c22082705f5e",
+              "leftValue": "={{ Array.isArray($json.body.items) && $json.body.items.length > 0 && $json.body.items.every(i => i && String(i.sku ?? '').trim() !== '' && Number.isInteger(Number(i.qty)) && Number(i.qty) > 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "844e9ba8-9705-432b-a856-5c2093d2864b",
+              "leftValue": "={{ Number($json.body.total_amount) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -336,
+        0
+      ],
+      "id": "fa93da2f-7e09-433d-bd3d-affcc3535f57",
+      "name": "Event Valid?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH ev AS (\n  SELECT $1::jsonb AS o\n),\nit AS (\n  -- normalisasi item: SKU huruf besar, SKU yang sama digabung\n  SELECT upper(trim(i.sku)) AS sku, sum(i.qty)::int AS diminta\n  FROM ev\n  CROSS JOIN LATERAL jsonb_to_recordset(ev.o -> 'items') AS i(sku text, qty int)\n  GROUP BY 1\n),\ncek AS (\n  SELECT it.sku, it.diminta, p.product_id,\n         COALESCE(s.qty, 0)               AS tersedia,\n         COALESCE(s.qty, 0) - it.diminta  AS sisa\n  FROM it\n  CROSS JOIN ev\n  LEFT JOIN core.products p       ON p.sku = it.sku\n  LEFT JOIN core.merchant_stock s ON s.product_id = p.product_id\n                                 AND s.merchant_id = upper(ev.o ->> 'merchant_id')\n),\nf AS (\n  SELECT\n    (SELECT o ->> 'order_id' FROM ev) AS order_id,\n    EXISTS (SELECT 1 FROM core.orders x JOIN ev ON x.order_id = ev.o ->> 'order_id') AS duplikat,\n    NOT EXISTS (SELECT 1 FROM core.merchants m JOIN ev ON m.merchant_id = upper(ev.o ->> 'merchant_id')) AS merchant_asing,\n    (SELECT jsonb_agg(sku ORDER BY sku) FROM cek WHERE product_id IS NULL) AS sku_asing,\n    (SELECT jsonb_agg(jsonb_build_object('sku', sku, 'diminta', diminta, 'tersedia', tersedia) ORDER BY sku)\n       FROM cek WHERE product_id IS NOT NULL AND sisa < 0) AS kurang,\n    (SELECT jsonb_agg(jsonb_build_object('sku', sku, 'diminta', diminta, 'tersedia', tersedia, 'sisa', sisa) ORDER BY sku)\n       FROM cek WHERE product_id IS NOT NULL AND sisa BETWEEN 0 AND 2) AS tipis\n)\nSELECT\n  CASE WHEN duplikat                                THEN 'duplikat'\n       WHEN merchant_asing OR sku_asing IS NOT NULL THEN 'tidak_dikenal'\n       WHEN kurang IS NOT NULL                      THEN 'habis'\n       WHEN tipis  IS NOT NULL                      THEN 'tipis'\n       ELSE 'cukup' END AS keputusan,\n  CASE WHEN duplikat                THEN jsonb_build_object('status', 'diterima', 'order_id', order_id, 'duplikat', true)\n       WHEN merchant_asing          THEN jsonb_build_object('status', 'ditolak', 'alasan', 'merchant_tidak_dikenal')\n       WHEN sku_asing IS NOT NULL   THEN jsonb_build_object('status', 'ditolak', 'alasan', 'sku_tidak_dikenal', 'sku', sku_asing)\n       WHEN kurang IS NOT NULL      THEN jsonb_build_object('status', 'ditolak', 'alasan', 'stok_habis', 'item', kurang)\n       WHEN tipis  IS NOT NULL      THEN jsonb_build_object('status', 'diterima', 'order_id', order_id, 'peringatan', 'stok_tipis', 'item', tipis)\n       ELSE jsonb_build_object('status', 'diterima', 'order_id', order_id) END AS respon,\n  (SELECT jsonb_build_object(\n            'order_id',      o ->> 'order_id',\n            'customer_id',   o ->> 'customer_id',\n            'merchant_id',   upper(o ->> 'merchant_id'),\n            'total_amount',  (o ->> 'total_amount')::numeric,\n            'customer_note', o ->> 'customer_note',\n            'items',         (SELECT jsonb_agg(jsonb_build_object('sku', sku, 'qty', diminta)) FROM it))\n     FROM ev) AS \"order\"\nFROM f;\n",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.body) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        -112,
+        -48
+      ],
+      "id": "b46285b6-aad0-4d24-a1b9-37634c540ba9",
+      "name": "Cek Stok Order",
+      "credentials": {
+        "postgres": {
+          "id": "GANTI-ID-PG-OPS",
+          "name": "PG ops_writer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.keputusan }}",
+                    "rightValue": "cukup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "93333046-b18c-474c-b5a9-ffca00267ce7"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cukup"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "7b046cf3-c8c2-435e-ba25-048b05b78960",
+                    "leftValue": "={{ $json.keputusan }}",
+                    "rightValue": "tipis",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "tipis"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "1e14f50b-fd32-4292-9de1-465600cfd685",
+                    "leftValue": "={{ $json.keputusan }}",
+                    "rightValue": "habis",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "habis"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2d746c93-2629-40e7-aa0f-33b132cf3087",
+                    "leftValue": "={{ $json.keputusan }}",
+                    "rightValue": "duplikat",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "duplikat"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "dac72828-e621-4439-928a-0b0c01f534db",
+                    "leftValue": "={{ $json.keputusan }}",
+                    "rightValue": "tidak_dikenal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "tidak_dikenal"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        64,
+        -48
+      ],
+      "id": "3a58dd93-e30c-406c-91f9-20ef8e0d93ba",
+      "name": "Routing Stok"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH ev AS (\n  SELECT $1::jsonb AS o\n),\nins AS (\n  INSERT INTO core.orders\n    (order_id, customer_id, merchant_id, zone, order_date, created_at,\n     status, total_amount, payment_status, customer_note)\n  SELECT ev.o ->> 'order_id',\n         ev.o ->> 'customer_id',\n         m.merchant_id,\n         m.zone,\n         (now() AT TIME ZONE 'Asia/Jakarta')::date,\n         now(),\n         'active',\n         (ev.o ->> 'total_amount')::numeric,\n         'captured',\n         ev.o ->> 'customer_note'\n  FROM ev\n  JOIN core.merchants m ON m.merchant_id = ev.o ->> 'merchant_id'\n  ON CONFLICT (order_id) DO NOTHING\n  RETURNING order_id\n),\nitems AS (\n  INSERT INTO core.order_items (order_id, product_id, qty, unit_price)\n  SELECT ins.order_id, p.product_id, i.qty, p.price\n  FROM ins\n  CROSS JOIN ev\n  CROSS JOIN LATERAL jsonb_to_recordset(ev.o -> 'items') AS i(sku text, qty int)\n  JOIN core.products p ON p.sku = i.sku\n  RETURNING order_id\n)\nSELECT (SELECT count(*) FROM ins)   AS order_baru,\n       (SELECT count(*) FROM items) AS item_baru;\n",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.order) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        256,
+        -160
+      ],
+      "id": "8fb11ac1-8c13-4a1a-8966-ea77618d0784",
+      "name": "Catat Order",
+      "credentials": {
+        "postgres": {
+          "id": "GANTI-ID-PG-OPS",
+          "name": "PG ops_writer"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.respon ?? { status: 'ditolak', alasan: 'tidak_valid' }) }}",
+        "options": {
+          "responseCode": "={{ 422 }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        192,
+        304
+      ],
+      "id": "8b660843-6753-4a26-a8f0-2f15906fb142",
+      "name": "Respon 422 Tidak Valid"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Cek Stok Order').item.json.respon }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        608,
+        -176
+      ],
+      "id": "ddb135c1-941b-4a29-b444-ecba6f01fe88",
+      "name": "Respon 200 Diterima"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.respon ?? { status: 'ditolak', alasan: 'stok_habis' }) }}",
+        "options": {
+          "responseCode": 409
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        336,
+        80
+      ],
+      "id": "8826a1ab-b064-4032-ab46-227260550fc0",
+      "name": "Respon 409 Stok Habis"
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Gagal mencatat order order_id={{ $('Cek Stok Order').item.json.order.order_id }}: {{ $json.error?.message ?? $json.error }}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        608,
+        16
+      ],
+      "id": "a271dc1c-6881-4677-ac69-e3d8b920a06f",
+      "name": "Gagal: Catat Order"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook order.created": {
+      "main": [
+        [
+          {
+            "node": "Event Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event Valid?": {
+      "main": [
+        [
+          {
+            "node": "Cek Stok Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respon 422 Tidak Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek Stok Order": {
+      "main": [
+        [
+          {
+            "node": "Routing Stok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Routing Stok": {
+      "main": [
+        [
+          {
+            "node": "Catat Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Catat Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respon 409 Stok Habis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respon 200 Diterima",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respon 422 Tidak Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catat Order": {
+      "main": [
+        [
+          {
+            "node": "Respon 200 Diterima",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gagal: Catat Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "MGNgF33bUykoBxpB",
+    "timezone": "Asia/Jakarta",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "ed690e2f-73ab-44f8-b2c9-69b16a38486d",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "cEu1Ztj3qGOk8wKJ",
+  "tags": []
+}
