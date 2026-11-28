@@ -6,7 +6,7 @@
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
       "position": [
-        -384,
+        -528,
         16
       ],
       "id": "5fc505f9-6594-4c6d-ae40-307c34c670a5",
@@ -84,16 +84,40 @@
       "parameters": {
         "content": "## Error Workflow pusat. \nDipasang di WF1–WF4 (Settings › Error workflow). \nKonvensi: pesan \nStop and Error memuat order_id= / merchant_id= sebagai business key.",
         "height": 320,
-        "width": 864
+        "width": 1040
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -400,
+        -576,
         -128
       ],
       "id": "0ee52051-a4d4-4160-811e-6bfe7ba15c8d",
       "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f5cf29ca-06fa-4b15-aa7d-79eb629db779",
+              "name": "waktu_wib",
+              "value": "={{ $now.setZone('Asia/Jakarta').toFormat('dd LLL yyyy HH:mm:ss') }} WIB",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -352,
+        16
+      ],
+      "id": "4bbd0f78-4448-47fe-92c9-4e03b83ecf75",
+      "name": "tambahkan waktu WIB"
     }
   ],
   "pinData": {},
@@ -102,7 +126,7 @@
       "main": [
         [
           {
-            "node": "Susun Pesan Alert",
+            "node": "tambahkan waktu WIB",
             "type": "main",
             "index": 0
           }
@@ -130,6 +154,17 @@
           }
         ]
       ]
+    },
+    "tambahkan waktu WIB": {
+      "main": [
+        [
+          {
+            "node": "Susun Pesan Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -141,7 +176,7 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },
-  "versionId": "f771b466-43fd-4800-8d4b-cdb27ae0a02a",
+  "versionId": "29ef2b0b-b35f-4230-957c-458165d40772",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "0a64cc8cb9b047e20abdaa3594ed22e9f5062eedc39314e0f3804cbcbe21fd91"
