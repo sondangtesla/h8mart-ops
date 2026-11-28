@@ -12,8 +12,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
-        -496,
-        16
+        -400,
+        256
       ],
       "id": "c4e9f43e-525f-456b-b19d-614a82f2ca01",
       "name": "Webhook order.created",
@@ -33,8 +33,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -512,
-        -240
+        -416,
+        0
       ],
       "id": "fc8facc0-614d-40cc-bbed-63e2708e7c7f",
       "name": "Sticky Note"
@@ -106,8 +106,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        -336,
-        0
+        -240,
+        240
       ],
       "id": "fa93da2f-7e09-433d-bd3d-affcc3535f57",
       "name": "Event Valid?"
@@ -123,8 +123,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.7,
       "position": [
-        -112,
-        -48
+        -16,
+        192
       ],
       "id": "b46285b6-aad0-4d24-a1b9-37634c540ba9",
       "name": "Cek Stok Order",
@@ -269,8 +269,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        64,
-        -48
+        160,
+        192
       ],
       "id": "3a58dd93-e30c-406c-91f9-20ef8e0d93ba",
       "name": "Routing Stok"
@@ -286,8 +286,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.7,
       "position": [
-        256,
-        -160
+        352,
+        80
       ],
       "id": "8fb11ac1-8c13-4a1a-8966-ea77618d0784",
       "name": "Catat Order",
@@ -310,8 +310,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        192,
-        304
+        288,
+        544
       ],
       "id": "8b660843-6753-4a26-a8f0-2f15906fb142",
       "name": "Respon 422 Tidak Valid"
@@ -327,8 +327,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        608,
-        -176
+        704,
+        64
       ],
       "id": "ddb135c1-941b-4a29-b444-ecba6f01fe88",
       "name": "Respon 200 Diterima"
@@ -344,8 +344,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        336,
-        80
+        432,
+        320
       ],
       "id": "8826a1ab-b064-4032-ab46-227260550fc0",
       "name": "Respon 409 Stok Habis"
@@ -357,11 +357,435 @@
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        608,
-        16
+        704,
+        256
       ],
       "id": "a271dc1c-6881-4677-ac69-e3d8b920a06f",
       "name": "Gagal: Catat Order"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -384,
+        -768
+      ],
+      "id": "e955f830-f89b-4838-861f-5da5aecb83dd",
+      "name": "Jadwal Sinkron 15 Menit"
+    },
+    {
+      "parameters": {
+        "content": "## Jalur A · Sinkron stok tiap 15 menit.\nLoop per merchant (batch 1, Retry 3x). \nGagal permanen → dead-letter + alert, merchant berikutnya tetap jalan. Normalisasi (sku huruf besar, qty int) → Merge katalog by sku → upsert idempotent (ON CONFLICT). \nPantau: 0 baris = gagal, sync run, ambang durasi 20 dtk, heartbeat Kuma, laporan produk baru habis.",
+        "width": 752
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        -976
+      ],
+      "id": "76fd206d-8e60-4b7d-85f6-87889f892a40",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT merchant_id FROM core.merchants WHERE active ORDER BY merchant_id;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        -160,
+        -768
+      ],
+      "id": "ab82d4c5-38b8-410e-b385-21414604407c",
+      "name": "Ambil Daftar Merchant",
+      "credentials": {
+        "postgres": {
+          "id": "GANTI-ID-PG-OPS",
+          "name": "PG ops_writer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        64,
+        -768
+      ],
+      "id": "fe0a5952-33b4-4283-b5e9-5f3050df40f9",
+      "name": "Loop Per Merchant"
+    },
+    {
+      "parameters": {
+        "url": "=http://mock-api:8080/merchants/{{ $json.merchant_id }}/stock",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        288,
+        -560
+      ],
+      "id": "f220db01-9ae0-4025-8942-deea1a795926",
+      "name": "Ambil Stok Merchant API",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "GANTI-ID-MOCK-API",
+          "name": "Mock API Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops.dead_letter (workflow, node, execution_id, business_key, error_message, payload, attempts)\nVALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)\nRETURNING id, business_key;",
+        "options": {
+          "queryReplacement": "={{ [ $workflow.name, 'Ambil Stok Merchant API', $execution.id, $('Loop Per Merchant').item.json.merchant_id, String(typeof $json.error === 'string' ? $json.error : ($json.error?.message ?? JSON.stringify($json))).slice(0, 1000), JSON.stringify({ merchant_id: $('Loop Per Merchant').item.json.merchant_id, endpoint: '/merchants/' + $('Loop Per Merchant').item.json.merchant_id + '/stock' }), 3 ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        512,
+        -464
+      ],
+      "id": "b74c101f-ad88-4aa8-a394-adc691d60fa0",
+      "name": "Catat Dead-Letter",
+      "credentials": {
+        "postgres": {
+          "id": "GANTI-ID-PG-OPS",
+          "name": "PG ops_writer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "-5330282431",
+        "text": "={{ ['<b>[ERROR] H8Mart · ' + $workflow.name + '</b>', 'Node: <code>Ambil Stok Merchant API</code>', 'Waktu: ' + $now.setZone('Asia/Jakarta').toFormat('dd LLL yyyy HH:mm:ss') + ' WIB', 'Business key: <code>merchant_id=' + $json.business_key + '</code>', 'Pesan: gagal setelah 3 percobaan, dicatat di dead-letter #' + $json.id + '. Merchant lain tetap diproses.'].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        -464
+      ],
+      "id": "de8d900b-c9ee-41db-9dd6-e22717e5586e",
+      "name": "Alert Merchant Gagal",
+      "webhookId": "fe41ce55-2206-4f72-a4cd-376335b5e93b",
+      "credentials": {
+        "telegramApi": {
+          "id": "GANTI-ID-TELEGRAM",
+          "name": "Telegram H8Mart Bot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# Output \"done\" berisi semua item yang pernah kembali ke loop:\n# - respons API sukses: {\"merchant_id\": \"M001\", \"as_of\": ..., \"items\": [{\"sku\": \"sku-001\", \"qty\": \"7\"}]}\n# - output Alert Merchant Gagal (respons Telegram): tidak punya \"items\" -> dilewati\nstok = {}   # (merchant_id, SKU) -> qty. Dict sekaligus membuang pasangan dobel.\n\nfor it in _items:\n    j = it[\"json\"]\n    if \"items\" not in j or \"merchant_id\" not in j:\n        continue\n    mid = str(j[\"merchant_id\"]).strip().upper()\n    for x in j.get(\"items\") or []:\n        sku = str(x.get(\"sku\") or \"\").strip().upper()      # \"sku-001\" -> \"SKU-001\"\n        try:\n            qty = int(str(x.get(\"qty\")).strip())             # \"7\" -> 7\n        except (TypeError, ValueError):\n            continue                                         # qty tidak terbaca: lewati baris ini\n        if sku and qty >= 0:\n            stok[(mid, sku)] = qty\n\nreturn [{\"json\": {\"merchant_id\": m, \"sku\": s, \"qty\": q}} for (m, s), q in stok.items()]\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        -784
+      ],
+      "id": "2089aa6b-7269-4fe4-a5b6-b9a0ab633246",
+      "name": "Normalisasi Stok",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6c57b829-d8b9-4084-a301-57c022e2d9ab",
+              "leftValue": "={{ !!$json.sku }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        576,
+        -784
+      ],
+      "id": "8965128c-2b10-4eb8-a1c0-56b5b24868ad",
+      "name": "Ada Baris Stok?"
+    },
+    {
+      "parameters": {
+        "errorMessage": "Sinkron stok menghasilkan 0 baris: Merchant Stock API menjawab tanpa item (gagal diam-diam) merchant_id=SEMUA"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        784,
+        -688
+      ],
+      "id": "04fa1a41-b762-4a3b-a6b2-67431b0eb8f3",
+      "name": "Gagal: Sinkron 0 Baris"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT product_id, sku, name FROM core.products;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        784,
+        -960
+      ],
+      "id": "cc47dd80-2c75-4bfb-9ae0-7b38a975fdd2",
+      "name": "Ambil Katalog Produk",
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "id": "GANTI-ID-PG-OPS",
+          "name": "PG ops_writer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "sku",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1024,
+        -880
+      ],
+      "id": "154d6072-5b57-4ea8-8988-f5abc75440bf",
+      "name": "Gabungkan Katalog",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH baru AS (\n  SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(merchant_id text, product_id text, qty int)\n),\nlama AS (\n  SELECT s.merchant_id, s.product_id, s.qty\n  FROM core.merchant_stock s\n  JOIN baru b USING (merchant_id, product_id)\n),\nup AS (\n  INSERT INTO core.merchant_stock (merchant_id, product_id, qty, synced_at)\n  SELECT merchant_id, product_id, GREATEST(qty, 0), now() FROM baru\n  ON CONFLICT (merchant_id, product_id)\n  DO UPDATE SET qty = EXCLUDED.qty, synced_at = EXCLUDED.synced_at\n  RETURNING merchant_id, product_id, qty\n)\nSELECT (SELECT count(*) FROM up) AS rows_synced,\n       COALESCE((\n         SELECT jsonb_agg(jsonb_build_object('merchant_id', up.merchant_id, 'sku', p.sku, 'nama', p.name, 'qty_lama', l.qty)\n                          ORDER BY up.merchant_id, p.sku)\n         FROM up\n         JOIN lama l USING (merchant_id, product_id)\n         JOIN core.products p USING (product_id)\n         WHERE up.qty = 0 AND l.qty > 0\n       ), '[]'::jsonb) AS produk_habis_baru;\n",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($input.all().map(i => ({ merchant_id: i.json.merchant_id, product_id: i.json.product_id, qty: i.json.qty }))) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        1248,
+        -880
+      ],
+      "id": "4942f9b6-4f65-4348-b63c-dddd7aa1bcda",
+      "name": "Upsert Stok",
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "id": "GANTI-ID-PG-OPS",
+          "name": "PG ops_writer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops.sync_runs (merchants_total, merchants_ok, rows_synced, new_stockouts, duration_ms)\nVALUES ($1, $2, $3, $4, $5)\nRETURNING run_id, merchants_total, merchants_ok, rows_synced, new_stockouts, duration_ms;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Ambil Daftar Merchant').all().length, new Set($('Normalisasi Stok').all().map(i => i.json.merchant_id)).size, $json.rows_synced, $json.produk_habis_baru.length, $now.toMillis() - DateTime.fromISO($('Jadwal Sinkron 15 Menit').first().json.timestamp).toMillis() ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        1408,
+        -880
+      ],
+      "id": "a49c7158-e112-4e67-ab8d-6c603ab9458f",
+      "name": "Catat Sync Run",
+      "credentials": {
+        "postgres": {
+          "id": "GANTI-ID-PG-OPS",
+          "name": "PG ops_writer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4cf49736-a69c-4ddc-85a1-6f374f436857",
+              "leftValue": "={{ $json.duration_ms }}",
+              "rightValue": 20000,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1632,
+        -880
+      ],
+      "id": "3cf8afdb-718b-4098-b293-beec570c3300",
+      "name": "Terlalu Lambat?"
+    },
+    {
+      "parameters": {
+        "chatId": "-5330282431",
+        "text": "={{ ['<b>[SLOW] H8Mart · Sinkron stok melewati ambang</b>', 'Durasi: ' + ($json.duration_ms / 1000).toFixed(1) + ' detik (ambang 20 detik)', 'Waktu: ' + $now.setZone('Asia/Jakarta').toFormat('dd LLL yyyy HH:mm:ss') + ' WIB', 'Merchant OK: ' + $json.merchants_ok + '/' + $json.merchants_total + ' · baris: ' + $json.rows_synced, 'Business key: <code>merchant_id=SEMUA</code> · run #' + $json.run_id].join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1808,
+        -1024
+      ],
+      "id": "10a52ec3-4a87-4234-8859-a0980b374d6d",
+      "name": "Alert Perlambatan",
+      "webhookId": "8536cdfc-7f0e-46be-9f6a-a8050cd1756b",
+      "credentials": {
+        "telegramApi": {
+          "id": "GANTI-ID-TELEGRAM",
+          "name": "Telegram H8Mart Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=http://uptime-kuma:3001/api/push/ISI_TOKEN_PUSH_KUMA?status=up&msg=OK&ping={{ $('Catat Sync Run').first().json.duration_ms }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2000,
+        -864
+      ],
+      "id": "9a3287bd-54f1-47e1-8269-a810caf9e18f",
+      "name": "Heartbeat Uptime Kuma",
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c0b25660-0ea7-446f-b32d-a505b861a19e",
+              "leftValue": "={{ $('Upsert Stok').first().json.produk_habis_baru.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2208,
+        -864
+      ],
+      "id": "2edf99f8-c65a-4e55-adfa-4bf5a4fd8adb",
+      "name": "Ada Produk Habis Baru?"
+    },
+    {
+      "parameters": {
+        "chatId": "-5330282431",
+        "text": "={{ ['<b>[STOK HABIS] ' + $('Upsert Stok').first().json.produk_habis_baru.length + ' produk baru habis</b>'].concat($('Upsert Stok').first().json.produk_habis_baru.map(p => '• ' + p.merchant_id + ' · ' + p.sku + ' ' + p.nama + ' (sebelumnya ' + p.qty_lama + ')')).concat(['Waktu: ' + $now.setZone('Asia/Jakarta').toFormat('dd LLL yyyy HH:mm:ss') + ' WIB']).join('\\n') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2416,
+        -992
+      ],
+      "id": "460a613d-cdf6-4262-96c3-6bb2b88f3ff1",
+      "name": "Laporkan Produk Habis",
+      "webhookId": "d5797143-1101-4b2c-965c-ab84ca7dffc3",
+      "credentials": {
+        "telegramApi": {
+          "id": "GANTI-ID-TELEGRAM",
+          "name": "Telegram H8Mart Bot"
+        }
+      },
+      "onError": "continueRegularOutput"
     }
   ],
   "pinData": {},
@@ -462,6 +886,215 @@
           }
         ]
       ]
+    },
+    "Jadwal Sinkron 15 Menit": {
+      "main": [
+        [
+          {
+            "node": "Ambil Daftar Merchant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil Daftar Merchant": {
+      "main": [
+        [
+          {
+            "node": "Loop Per Merchant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Per Merchant": {
+      "main": [
+        [
+          {
+            "node": "Normalisasi Stok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ambil Stok Merchant API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil Stok Merchant API": {
+      "main": [
+        [
+          {
+            "node": "Loop Per Merchant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Catat Dead-Letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catat Dead-Letter": {
+      "main": [
+        [
+          {
+            "node": "Alert Merchant Gagal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Merchant Gagal": {
+      "main": [
+        [
+          {
+            "node": "Loop Per Merchant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalisasi Stok": {
+      "main": [
+        [
+          {
+            "node": "Ada Baris Stok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ada Baris Stok?": {
+      "main": [
+        [
+          {
+            "node": "Ambil Katalog Produk",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gabungkan Katalog",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gagal: Sinkron 0 Baris",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil Katalog Produk": {
+      "main": [
+        [
+          {
+            "node": "Gabungkan Katalog",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Gabungkan Katalog": {
+      "main": [
+        [
+          {
+            "node": "Upsert Stok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Stok": {
+      "main": [
+        [
+          {
+            "node": "Catat Sync Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catat Sync Run": {
+      "main": [
+        [
+          {
+            "node": "Terlalu Lambat?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Terlalu Lambat?": {
+      "main": [
+        [
+          {
+            "node": "Alert Perlambatan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Heartbeat Uptime Kuma",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Perlambatan": {
+      "main": [
+        [
+          {
+            "node": "Heartbeat Uptime Kuma",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Heartbeat Uptime Kuma": {
+      "main": [
+        [
+          {
+            "node": "Ada Produk Habis Baru?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ada Produk Habis Baru?": {
+      "main": [
+        [
+          {
+            "node": "Laporkan Produk Habis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -474,7 +1107,7 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },
-  "versionId": "ed690e2f-73ab-44f8-b2c9-69b16a38486d",
+  "versionId": "ff57e554-684f-4847-baee-c96be7b9da5b",
   "meta": {
     "templateCredsSetupCompleted": true
   },
