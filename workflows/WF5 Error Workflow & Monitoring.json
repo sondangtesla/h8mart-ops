@@ -1,0 +1,152 @@
+{
+  "name": "WF5 Error Workflow & Monitoring",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -384,
+        16
+      ],
+      "id": "5fc505f9-6594-4c6d-ae40-307c34c670a5",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# Data dari Error Trigger (+ waktu_wib dari node sebelumnya).\n# Bentuknya berbeda kalau yang gagal adalah node trigger, jadi semua akses pakai .get() dengan fallback.\ne = _items[0][\"json\"]\nexec_ = e.get(\"execution\") or {}\nwf = e.get(\"workflow\") or {}\nerr = exec_.get(\"error\") or (e.get(\"trigger\") or {}).get(\"error\") or {}\n\nmsg = str(err.get(\"message\") or \"tanpa pesan error\")\ndesc = str(err.get(\"description\") or \"\")\nnode = exec_.get(\"lastNodeExecuted\") or (err.get(\"node\") or {}).get(\"name\") or \"tidak diketahui\"\nwaktu = e.get(\"waktu_wib\") or \"?\"\n\n\ndef cari_business_key(teks):\n    \"\"\"Konvensi: pesan Stop and Error memuat order_id=... atau merchant_id=...\n    Pengganti regex (import re tidak diizinkan): cari prefix, lalu ambil karakter\n    huruf/angka/'-' sampai ketemu karakter lain.\"\"\"\n    for prefix in (\"order_id=\", \"merchant_id=\"):\n        i = teks.find(prefix)\n        if i == -1:\n            continue\n        nilai = \"\"\n        for ch in teks[i + len(prefix):]:\n            if ch.isalnum() or ch == \"-\":\n                nilai += ch\n            else:\n                break\n        if nilai:\n            return prefix + nilai\n    return \"tidak ada (lihat eksekusi)\"\n\n\ndef esc(s):\n    \"\"\"Parse Mode HTML: < > & wajib di-escape, kalau tidak Telegram menolak pesan.\"\"\"\n    return str(s).replace(\"&\", \"&amp;\").replace(\"<\", \"&lt;\").replace(\">\", \"&gt;\")\n\n\nbusiness_key = cari_business_key(msg + \" \" + desc)\n\nlines = [\n    f\"<b>[ERROR] H8Mart · {esc(wf.get('name') or '?')}</b>\",\n    f\"Node: <code>{esc(node)}</code>\",\n    f\"Waktu: {waktu}\",\n    f\"Business key: <code>{esc(business_key)}</code>\",\n    f\"Pesan: {esc(msg[:400])}\",\n]\nif exec_.get(\"url\"):\n    lines.append(f\"Detail: {esc(exec_['url'])}\")\n\nreturn [{\n    \"json\": {\n        \"text\": \"\\n\".join(lines),\n        \"workflow\": wf.get(\"name\"),\n        \"node\": node,\n        \"business_key\": business_key,\n        \"error_message\": msg,\n        \"execution_id\": exec_.get(\"id\"),\n        \"execution_url\": exec_.get(\"url\"),\n        \"waktu\": waktu,\n    }\n}]\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        16
+      ],
+      "id": "90d098bf-fae1-4ed0-b59b-9fd3658a1fb1",
+      "name": "Susun Pesan Alert"
+    },
+    {
+      "parameters": {
+        "chatId": "-5330282431",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        16
+      ],
+      "id": "b9566f8e-d2d9-4c0d-95ee-4c3f774b21f1",
+      "name": "Kirim Alert Telegram",
+      "webhookId": "e9218011-4196-450b-9858-c2cbe4eaa4fe",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": "GANTI-ID-TELEGRAM",
+          "name": "Telegram H8Mart Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mock-api:8080/notify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'ops-alerts', title: '[ERROR] ' + $('Susun Pesan Alert').item.json.workflow, text: $('Susun Pesan Alert').item.json.business_key + ' · ' + $('Susun Pesan Alert').item.json.node + ' · ' + $('Susun Pesan Alert').item.json.error_message.slice(0, 300) }) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        256,
+        16
+      ],
+      "id": "432d4bc6-7ae0-437c-b3e8-d9064a3854b7",
+      "name": "Kirim Alert Notification",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "GANTI-ID-MOCK-API",
+          "name": "Mock API Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Error Workflow pusat. \nDipasang di WF1–WF4 (Settings › Error workflow). \nKonvensi: pesan \nStop and Error memuat order_id= / merchant_id= sebagai business key.",
+        "height": 320,
+        "width": 864
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        -128
+      ],
+      "id": "0ee52051-a4d4-4160-811e-6bfe7ba15c8d",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Susun Pesan Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Susun Pesan Alert": {
+      "main": [
+        [
+          {
+            "node": "Kirim Alert Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kirim Alert Telegram": {
+      "main": [
+        [
+          {
+            "node": "Kirim Alert Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Jakarta",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "f771b466-43fd-4800-8d4b-cdb27ae0a02a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0a64cc8cb9b047e20abdaa3594ed22e9f5062eedc39314e0f3804cbcbe21fd91"
+  },
+  "nodeGroups": [],
+  "id": "MGNgF33bUykoBxpB",
+  "tags": []
+}
