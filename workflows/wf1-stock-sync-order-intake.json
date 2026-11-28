@@ -1109,8 +1109,10 @@
   },
   "versionId": "ff57e554-684f-4847-baee-c96be7b9da5b",
   "meta": {
-    "templateCredsSetupCompleted": true
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0a64cc8cb9b047e20abdaa3594ed22e9f5062eedc39314e0f3804cbcbe21fd91"
   },
+  "nodeGroups": [],
   "id": "cEu1Ztj3qGOk8wKJ",
   "tags": []
 }
