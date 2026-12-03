@@ -1,0 +1,251 @@
+{
+  "name": "WF3b Chat Asisten Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF3b Chat Asisten Telegram \n**Double click** to edit me. [Guide](https://docs.n8n.io/workflows/components/sticky-notes/)"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        -160
+      ],
+      "id": "fda768af-4c69-4d1a-b9c5-d67b9664ab1e",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -432,
+        64
+      ],
+      "id": "266b38e0-5a3d-490d-9f4b-1a73d3bfd22d",
+      "name": "Telegram Trigger",
+      "webhookId": "f533ee26-9460-4018-8c84-c84deca640cc",
+      "credentials": {
+        "telegramApi": {
+          "id": "GANTI-ID-TELEGRAM",
+          "name": "Telegram H8Mart Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT $1::bigint AS chat_id,\n       (SELECT merchant_id FROM ops.telegram_merchants WHERE chat_id = $1::bigint) AS merchant_id,\n       $2 AS question;",
+        "options": {
+          "queryReplacement": "={{ [ String($json.message?.chat?.id ?? 0), String($json.message?.text ?? '').trim() ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        -240,
+        64
+      ],
+      "id": "167d2719-80f6-4b11-9c94-ce3cdb8e5e37",
+      "name": "Cek Allowlist",
+      "credentials": {
+        "postgres": {
+          "id": "GANTI-ID-PG-READER",
+          "name": "PG mcp_reader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c313b65a-6dcf-4ea7-a12b-9be2c786bdaf",
+              "leftValue": "={{ $json.merchant_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -16,
+        64
+      ],
+      "id": "659d5e39-f3b8-499a-971e-f362a66be05f",
+      "name": "Chat Terdaftar?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://n8n:5678/webhook/asisten-merchant",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ merchant_id: $json.merchant_id, question: $json.question, channel: 'telegram' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        208,
+        -32
+      ],
+      "id": "08e210ad-4777-448a-9d51-0403f729ac5e",
+      "name": "Tanya Asisten WF3",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "GANTI-ID-WEBHOOK-AUTH",
+          "name": "Webhook H8Mart Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Cek Allowlist').first().json.chat_id }}",
+        "text": "={{ $json.jawaban || 'Maaf, pertanyaan belum bisa diproses. Kirim pertanyaan dalam bentuk teks ya.' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        -32
+      ],
+      "id": "04c3c9cf-eeff-417f-abd3-50d6bfc4ed01",
+      "name": "Kirim Jawaban ke Chat",
+      "webhookId": "6354b1e4-a6e7-4a5d-b7ea-8a593ddab87b",
+      "credentials": {
+        "telegramApi": {
+          "id": "GANTI-ID-TELEGRAM",
+          "name": "Telegram H8Mart Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message?.chat?.id }}",
+        "text": "=Maaf, akun Telegram ini belum terdaftar sebagai merchant H8Mart, jadi asisten belum bisa menjawab. Hubungi tim H8Mart untuk pendaftaran.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        160
+      ],
+      "id": "22dd33dc-db51-4da7-a5d4-9c91718017c0",
+      "name": "Balas Chat Asing",
+      "webhookId": "4e0c1601-6512-4267-a5c9-e715768ce255",
+      "credentials": {
+        "telegramApi": {
+          "id": "GANTI-ID-TELEGRAM",
+          "name": "Telegram H8Mart Bot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Cek Allowlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek Allowlist": {
+      "main": [
+        [
+          {
+            "node": "Chat Terdaftar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Terdaftar?": {
+      "main": [
+        [
+          {
+            "node": "Tanya Asisten WF3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Balas Chat Asing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tanya Asisten WF3": {
+      "main": [
+        [
+          {
+            "node": "Kirim Jawaban ke Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "MGNgF33bUykoBxpB",
+    "timezone": "Asia/Jakarta",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "6feaf18a-8764-4441-b6e0-e940698f9723",
+  "meta": {
+    "instanceId": "0a64cc8cb9b047e20abdaa3594ed22e9f5062eedc39314e0f3804cbcbe21fd91"
+  },
+  "nodeGroups": [],
+  "id": "bfW1cnZC9DZ3HQH7",
+  "tags": []
+}
