@@ -1,8 +1,8 @@
 # 04 · Governance & Readiness Checklist · H8Mart Quick-Commerce Ops
 
-**Nama:**
+**Nama: Sondang Tesla**
 
-Status: **Siap** = sudah diuji dan ada buktinya. **Belum** = baru bisa dibuktikan setelah deploy VPS (4 Des 2026); bukti yang direncanakan ditulis di kolom Bukti.
+Status: **Siap** = sudah diuji dan ada buktinya. Baris VPS diuji di instance milestone pada 4 Des 2026.
 
 ## 1. Credential & Akses
 
@@ -10,12 +10,12 @@ Status: **Siap** = sudah diuji dan ada buktinya. **Belum** = baru bisa dibuktika
 | --- | --- | --- |
 | Semua credential disimpan di n8n Credentials, bukan di node/Code/repo | Siap | Semua node memakai 6 credential bernama: `PG mcp_reader`, `PG ops_writer`, `Webhook H8Mart Token`, `Mock API Key`, `OpenAI`, `Telegram H8Mart Bot`. Di export, id-nya diganti placeholder `GANTI-ID-...` (cek `"credentials"` di `workflows/*.json`). Tidak ada key di Code node. |
 | Role DB dipisah: `mcp_reader` (read-only) untuk WF2 dan membaca di WF3, `ops_writer` untuk menulis `ops.*` | Siap | WF2 hanya memakai `PG mcp_reader`. WF3 membaca lewat MCP (WF2) dan menulis tiket dengan `PG ops_writer`. WF1/WF4 menulis dengan `PG ops_writer`. Uji INSERT memakai `mcp_reader` ditolak: `evidence/wf2/02-insert-mcp-reader-ditolak.png`. |
-| Webhook dilindungi Header Auth | Siap | `Webhook order.created` (WF1), `Terima Event` (WF4), `Terima Pertanyaan` (WF3), dan `MCP Server Trigger` (WF2) memakai credential `Webhook H8Mart Token`. Uji tanpa token → 403 (dry run 3 Des). Di VPS: `evidence/deploy/03-curl-dari-luar.png`. |
-| `.env` tidak ada di repo; `.env.example` tanpa nilai nyata | Siap | `.gitignore` memuat `.env`, `.env.*` (kecuali `.env.example`), `credentials*.json`, `*.pem`, `*.key`. `git ls-files` hanya menampilkan `.env.example`. Di VPS, password dibuat baru dengan `openssl rand`. |
+| Webhook dilindungi Header Auth | Siap | `Webhook order.created` (WF1), `Terima Event` (WF4), `Terima Pertanyaan` (WF3), dan `MCP Server Trigger` (WF2) memakai credential `Webhook H8Mart Token`. Uji di VPS dari laptop: tanpa token atau token salah → 403 untuk ketiga webhook (`evidence/deploy/03-curl-dari-luar.txt`). Token di VPS diganti dengan `openssl rand -hex 24` pada 4 Des 2026, karena sempat masih memakai nilai contoh `.env.example` yang ada di repo public. Setelah diganti, nilai lama ditolak 403. |
+| `.env` tidak ada di repo; `.env.example` tanpa nilai nyata | Siap | `.gitignore` memuat `.env`, `.env.*` (kecuali `.env.example`), `credentials*.json`, `*.pem`, `*.key`. `git ls-files` hanya menampilkan `.env.example`. Di VPS: token webhook sudah acak (lihat baris Header Auth). Password `mcp_reader`/`ops_writer` dan key mock API **masih nilai lab**. Risikonya rendah karena Postgres dan mock API hanya bind ke `127.0.0.1` (tidak terjangkau dari internet, lihat `03-curl-dari-luar.txt`), tetapi untuk produksi wajib diganti dengan nilai acak. |
 | Token push Uptime Kuma diganti `ISI_TOKEN_PUSH_KUMA` di JSON export sebelum commit | Siap | `workflows/wf1-stock-sync-order-intake.json`, node `Heartbeat Uptime Kuma`: URL `.../api/push/ISI_TOKEN_PUSH_KUMA?...`. |
 | Token bot Telegram hanya di credential n8n (bukan repo, export, screenshot) | Siap | Hanya ada di credential `Telegram H8Mart Bot`. Sebelum setiap commit, export dan screenshot di-scan dengan pola token bot (`[0-9]{8,10}:[A-Za-z0-9_-]{35}`) dan key OpenAI (`sk-`): 0 temuan. |
-| Chat Telegram dibatasi allowlist `chat_id` ke `merchant_id`; chat asing ditolak | Belum | Sudah dibangun di WF3b: `Cek Allowlist` (`ops.telegram_merchants`, credential `PG mcp_reader`), lalu `Chat Terdaftar?`, lalu `Balas Chat Asing`. Telegram Trigger butuh HTTPS, jadi uji di VPS. Bukti rencana: `evidence/wf3/15-17` (chat terdaftar dijawab, chat asing ditolak). |
-| Akses ke instance n8n dibatasi (user/owner, port yang terbuka) | Belum | Rancangan sudah diuji di dry run 3 Des: `compose.vps.yaml` hanya membuka 80/443 lewat Caddy; service lain bind `127.0.0.1`; n8n tanpa port publik. `Caddyfile` memblokir `/mcp/*`, `/mcp-test/*`, `/mcp-server/*` (403). Owner account dibuat sesaat setelah n8n hidup. Security Group: 22 hanya My IP, 80/443 terbuka. Bukti rencana: `evidence/deploy/01-03`. |
+| Chat Telegram dibatasi allowlist `chat_id` ke `merchant_id`; chat asing ditolak | Siap | WF3b: `Cek Allowlist` (`ops.telegram_merchants`, credential `PG mcp_reader`) → `Chat Terdaftar?` → `Tanya Asisten WF3` atau `Balas Chat Asing`. Diuji di VPS: chat terdaftar (M003) dijawab dengan data M003 (`evidence/wf3/15-tg-chat-asisten-dijawab.png`), chat dari grup yang tidak terdaftar ditolak (`evidence/wf3/16-tg-chat-asing-ditolak.png`, `17-exec-wf3b.png`). |
+| Akses ke instance n8n dibatasi (user/owner, port yang terbuka) | Siap | Hanya Caddy yang membuka 80/443; Postgres, n8n, mock API, dan Kuma hanya bind `127.0.0.1` (`evidence/deploy/02-docker-compose-ps.png`). Dari laptop, port 5432/5440/5690/8080/3011 tidak terjangkau, dan `/mcp/*`, `/mcp-test/*`, `/mcp-server/*` dijawab Caddy dengan 403 (`evidence/deploy/03-curl-dari-luar.txt`). Caddyfile di VPS sempat masih versi lab tanpa blokir MCP; ditemukan saat smoke test dan diganti dengan Caddyfile repo (4 Des 2026). Editor n8n dikunci akun owner. Kuma dan Console hanya lewat SSH tunnel. Security Group: 22 hanya My IP, 80/443 terbuka. |
 
 ## 2. Kesiapan Sistem Existing
 

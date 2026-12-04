@@ -1,4 +1,4 @@
-# H8Mart Quick-Commerce Ops · [Nama]
+# H8Mart Quick-Commerce Ops · Sondang Tesla
 
 ## 1. Ringkasan (3 kalimat)
 
@@ -24,7 +24,7 @@ flowchart LR
         H3([Webhook asisten-merchant])
         TG([Chat Telegram merchant])
     end
-    subgraph N8N["n8n self-hosted (AWS Jakarta, Caddy HTTPS)"]
+    subgraph N8N["n8n self-hosted (AWS EC2, Caddy HTTPS)"]
         WF1[WF1 Stok, Order, Digest]
         WF2[WF2 MCP Server: 3 tool read-only]
         WF3[WF3 Asisten AI + guardrail]
@@ -136,14 +136,14 @@ docker compose restart n8n
 
 **Catatan lokal vs VPS:**
 - Telegram Trigger (WF3b) dan tombol Approve Finance (Send and Wait, WF4) butuh HTTPS publik, jadi hanya berjalan penuh di VPS.
-- Langkah deploy VPS mengikuti [SETUP.md bagian 7](../SETUP.md#7-deploy-ke-vps): `docker compose -f compose.yaml -f compose.vps.yaml up -d`, dengan Caddy dan DuckDNS.
+- Langkah deploy VPS mengikuti [SETUP.md bagian 7](../SETUP.md#7-deploy-ke-vps): `docker compose -f compose.yaml -f compose.vps.yaml up -d`, dengan Caddy dan DuckDNS. Kondisi VPS milestone yang sebenarnya (region Sydney, database n8n di PostgreSQL, token yang diganti) dicatat di [dokumen 03 bagian 3](03-tco-deployment.md#3-rencana-deployment-final).
 
 ## 5. Cara Memverifikasi (untuk penilai)
 
-**Base URL production:** `https://[ISI].duckdns.org`. Token dikirim lewat DM. Contoh perintah (Git Bash/macOS/Linux):
+**Base URL production:** `https://sondangtesla.duckdns.org`. Token dikirim lewat DM. Contoh perintah (Git Bash/macOS/Linux):
 
 ```bash
-BASE=https://[ISI].duckdns.org; TOKEN=<token dari DM>
+BASE=https://sondangtesla.duckdns.org; TOKEN=<token dari DM>
 curl -s -X POST $BASE/webhook/order-created -H "X-H8Mart-Token: $TOKEN" -H "Content-Type: application/json" -d @fixtures/event-order-created-ok.json
 ```
 
@@ -156,10 +156,10 @@ PowerShell 7: `Invoke-RestMethod -Method Post -Uri "$BASE/webhook/order-created"
 | Digest harian cocok dengan SQL | Jadwal 07.00 WIB (atau Execute jalur C) | Pesan digest di grup Ops: order, cancel rate, SLA, alasan batal teratas; angkanya sama dengan query independen | `evidence/wf1/14-17` |
 | MCP tool dipanggil deterministik dan oleh agent | Digest WF1 memanggil `Tool Alasan Batal` (`merchant_id=SEMUA`); agent WF3 memanggil tool untuk merchant penanya | Eksekusi WF2 dipicu dua cara; INSERT dengan `mcp_reader` ditolak | `evidence/wf2/01-04`, `evidence/wf1/15` |
 | Asisten AI: jawaban dari data, eskalasi, injeksi, fallback | `POST $BASE/webhook/asisten-merchant` dengan `{"merchant_id":"M003","question":"Kenapa order saya banyak batal kemarin?"}`, lalu kasus di `fixtures/dev-set-asisten.json` dan `question-catatan-injeksi.json` | `status: dijawab` dengan angka dari tool; pertanyaan soal kompensasi atau data merchant lain → `eskalasi_cs` + tiket + pesan grup CS; instruksi di catatan pelanggan diperlakukan sebagai data; model gagal → fallback tiket CS | `evidence/wf3/01-14`, `evidence/wf3/dev-set-hasil.md` (10/10) |
-| Voucher/refund otomatis vs approval Finance; sekali walau event ganda | `POST $BASE/webhook/kompensasi-refund` dengan `event-delivery-late-ringan/berat.json`, `event-order-failed-kecil/besar/ditolak/belum-bayar.json` | Voucher Rp10.000 / Rp25.000; refund kecil langsung dibayar; refund besar 202 `menunggu_approval` + tombol di grup Finance; event kedua → `voucher_sudah_ada` / `refund_sudah_diproses` dengan `duplikat: true`, tanpa pembayaran baru | `evidence/wf4/02-08`, `11-14`, `16-18`, `evidence/wf4/20-21` *(VPS)* |
+| Voucher/refund otomatis vs approval Finance; sekali walau event ganda | `POST $BASE/webhook/kompensasi-refund` dengan `event-delivery-late-ringan/berat.json`, `event-order-failed-kecil/besar/ditolak/belum-bayar.json` | Voucher Rp10.000 / Rp25.000; refund kecil langsung dibayar; refund besar 202 `menunggu_approval` + tombol di grup Finance; event kedua → `voucher_sudah_ada` / `refund_sudah_diproses` dengan `duplikat: true`, tanpa pembayaran baru | `evidence/wf4/02-08`, `11-14`, `16-18`, `evidence/wf4/20-23` (VPS) |
 | Kegagalan disengaja → retry → dead-letter → alert dengan business key | `POST /admin/fail-next?n=1` + `event-order-failed-retry.json`; `event-order-failed-payment-down.json` (`HM-SP-099`) | Retry berhasil; `-099` masuk `ops.dead_letter`, WF5 kirim alert dengan `order_id=HM-SP-099` | `evidence/wf4/06`, `09-10`, `15`, `19`, `evidence/wf5/15-17` |
 | Heartbeat Up/Down, sinkron 0 baris, ambang durasi | Uptime Kuma (SSH tunnel ke `:3011`); `POST /admin/stock-outage?on=1`; sinkron > 20 detik; digest tanggal kosong | Kuma Down saat sinkron berhenti, Up lagi setelahnya; alert sinkron 0 baris, digest kosong, dan perlambatan | `evidence/wf5/05-14` |
-| Bot Telegram: digest dan alert di grup Ops, tombol approval di grup Finance, eskalasi di grup CS, chat asisten (dan penolakan `chat_id` asing); username bot dan cara chat | Bot: `@[ISI_USERNAME_BOT]`. Chat pribadi dari `chat_id` terdaftar (M003) dengan pertanyaan biasa; dari chat lain → ditolak sopan | Digest/alert di Ops, Approve/Decline di Finance, tiket di CS, jawaban asisten di chat pribadi | `evidence/wf1/13`, `16`, `evidence/wf4/17-18`, `evidence/wf3/13-14`, `evidence/wf5/10-11`, `14`, `16`, `evidence/wf3/15-17` *(VPS)* |
+| Bot Telegram: digest dan alert di grup Ops, tombol approval di grup Finance, eskalasi di grup CS, chat asisten (dan penolakan `chat_id` asing); username bot dan cara chat | Bot: `@h8mart_sondangtesla_bot` (H8Mart Assistant Sondang). Chat pribadi dari `chat_id` terdaftar (M003) dengan pertanyaan biasa; dari chat lain → ditolak sopan | Digest/alert di Ops, Approve/Decline di Finance, tiket di CS, jawaban asisten di chat pribadi | `evidence/wf1/13`, `16`, `evidence/wf4/17-18`, `evidence/wf3/13-14`, `evidence/wf5/10-11`, `14`, `16`, `evidence/wf3/15-17` (VPS) |
 
 ## 6. Keputusan Desain & Batasan
 

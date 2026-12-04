@@ -805,7 +805,8 @@
         1120
       ],
       "id": "71dd27b4-f34b-4274-a0bc-01455659e722",
-      "name": "Jadwal Digest 07.00 WIB"
+      "name": "Jadwal Digest 07.00 WIB",
+      "disabled": true
     },
     {
       "parameters": {
@@ -1423,10 +1424,10 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },
-  "versionId": "b98ed69b-6f69-430d-b18d-776944309373",
+  "versionId": "50a65a2a-8df8-4545-a37b-e7a18778b477",
   "meta": {
     "templateCredsSetupCompleted": true,
-    "instanceId": "0a64cc8cb9b047e20abdaa3594ed22e9f5062eedc39314e0f3804cbcbe21fd91"
+    "instanceId": "2375883fb5a5c4ed0eac361637afcf0648d3794d7715d88255ba658037f4af9d"
   },
   "nodeGroups": [],
   "id": "cEu1Ztj3qGOk8wKJ",

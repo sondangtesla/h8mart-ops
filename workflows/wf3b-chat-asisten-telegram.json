@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF3b Chat Asisten Telegram \n**Double click** to edit me. [Guide](https://docs.n8n.io/workflows/components/sticky-notes/)"
+        "content": "## WF3b · Chat Asisten Telegram\nMerchant chat ke bot → cek chat_id di allowlist.\nTerdaftar: pertanyaan diteruskan ke WF3, jawabannya dikirim balik.\nTidak terdaftar: dibalas sopan, tidak diproses."
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -241,9 +241,9 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },
-  "versionId": "6feaf18a-8764-4441-b6e0-e940698f9723",
+  "versionId": "dba12fe2-98bf-4984-8f3d-3294f4ac8bcc",
   "meta": {
-    "instanceId": "0a64cc8cb9b047e20abdaa3594ed22e9f5062eedc39314e0f3804cbcbe21fd91"
+    "instanceId": "2375883fb5a5c4ed0eac361637afcf0648d3794d7715d88255ba658037f4af9d"
   },
   "nodeGroups": [],
   "id": "bfW1cnZC9DZ3HQH7",

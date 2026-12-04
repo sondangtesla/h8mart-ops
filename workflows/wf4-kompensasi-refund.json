@@ -386,57 +386,17 @@
     },
     {
       "parameters": {
-        "chatId": "-5244151910",
-        "text": "={{ ['<b>[APPROVAL REFUND] H8Mart</b>', 'Order: <code>' + $('Tentukan Kebijakan').first().json.order_id + '</code>', 'Nominal: Rp' + Number($('Tentukan Kebijakan').first().json.amount).toLocaleString('id-ID') + ' (di atas ambang otomatis Rp100.000)', 'Alasan gagal: ' + ($('Tentukan Kebijakan').first().json.reason || '-'), '', 'Setujui (buka di browser laptop):', $execution.resumeUrl + '&keputusan=approve', '', 'Tolak:', $execution.resumeUrl + '&keputusan=reject'].join('\\n') }}",
-        "additionalFields": {
-          "appendAttribution": false,
-          "parse_mode": "HTML"
-        }
-      },
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        1264,
-        -160
-      ],
-      "id": "c3bf7a36-3a75-41a1-9bdc-04d197bc3967",
-      "name": "Minta Approval Finance",
-      "webhookId": "f592e15b-3c25-47d5-bfb5-4c999f158a0e",
-      "credentials": {
-        "telegramApi": {
-          "id": "GANTI-ID-TELEGRAM",
-          "name": "Telegram H8Mart Bot"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "resume": "webhook",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
-      "position": [
-        1488,
-        -160
-      ],
-      "id": "d37ef08a-0898-439b-aed0-96bd81b74969",
-      "name": "Tunggu Approval",
-      "webhookId": "09e17fe5-6634-4d5d-9331-631174de3d47"
-    },
-    {
-      "parameters": {
         "operation": "executeQuery",
         "query": "UPDATE ops.refund_actions\nSET status = CASE WHEN $2 = 'approve' THEN 'approved' ELSE 'rejected' END,\n    approved_by = $3, updated_at = now()\nWHERE idempotency_key = $1 AND status = 'pending_approval'\nRETURNING order_id, amount, status, approved_by;",
         "options": {
-          "queryReplacement": "={{ [ $('Tentukan Kebijakan').first().json.idempotency_key, $json.query.keputusan === 'approve' ? 'approve' : 'reject', 'finance-link' ] }}"
+          "queryReplacement": "={{ [ $('Tentukan Kebijakan').first().json.idempotency_key, $json.data?.approved ? 'approve' : 'reject', 'finance-telegram' ] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.7,
       "position": [
-        1712,
-        -160
+        1552,
+        -96
       ],
       "id": "7487d4ca-01eb-478f-ba1c-49306b556a65",
       "name": "Catat Keputusan Finance",
@@ -678,6 +638,35 @@
       ],
       "id": "88c48609-72cc-4bd3-a6ec-fb924326ccde",
       "name": "Gagal: Payment"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "-5244151910",
+        "message": "={{ 'APPROVAL REFUND H8Mart · Order ' + $('Tentukan Kebijakan').first().json.order_id + ' · Rp' + Number($('Tentukan Kebijakan').first().json.amount).toLocaleString('id-ID') + ' (di atas ambang otomatis Rp100.000)' }}\n",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "chatApproval": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1264,
+        -160
+      ],
+      "id": "eb7d9f94-e853-4d64-919c-5073aefb4765",
+      "name": "Minta Approval Finance",
+      "webhookId": "7b8c3c1c-1dc0-4d84-b74b-085f8b96ab79",
+      "credentials": {
+        "telegramApi": {
+          "id": "GANTI-ID-TELEGRAM",
+          "name": "Telegram H8Mart Bot"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -831,28 +820,6 @@
         ]
       ]
     },
-    "Minta Approval Finance": {
-      "main": [
-        [
-          {
-            "node": "Tunggu Approval",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Tunggu Approval": {
-      "main": [
-        [
-          {
-            "node": "Catat Keputusan Finance",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Catat Keputusan Finance": {
       "main": [
         [
@@ -943,6 +910,17 @@
           }
         ]
       ]
+    },
+    "Minta Approval Finance": {
+      "main": [
+        [
+          {
+            "node": "Catat Keputusan Finance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -955,10 +933,10 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },
-  "versionId": "dd0eacd9-149c-4e0a-b185-81f836b58108",
+  "versionId": "b88599af-888b-42f9-80cc-e766e66521cc",
   "meta": {
     "templateCredsSetupCompleted": true,
-    "instanceId": "0a64cc8cb9b047e20abdaa3594ed22e9f5062eedc39314e0f3804cbcbe21fd91"
+    "instanceId": "2375883fb5a5c4ed0eac361637afcf0648d3794d7715d88255ba658037f4af9d"
   },
   "nodeGroups": [],
   "id": "K5PHXbSS31f5iN4c",

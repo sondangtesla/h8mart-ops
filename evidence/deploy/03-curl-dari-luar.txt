@@ -1,0 +1,42 @@
+# Uji Production URL dari laptop (di luar VPS) · 04 Dec 2026 15:14 WIB
+# Base URL: https://sondangtesla.duckdns.org  ·  token webhook disamarkan sebagai <TOKEN>
+
+## Sertifikat HTTPS (Caddy + Let's Encrypt)
+Terverifikasi oleh trust store laptop (TLSv1.3)
+Subject CN : sondangtesla.duckdns.org
+SAN        : sondangtesla.duckdns.org
+Issuer     : Let's Encrypt (YE2)
+Berlaku    : Dec  3 15:28:51 2026 GMT  s/d  Mar  3 15:28:50 2027 GMT
+
+## Editor n8n lewat HTTPS
+$ curl -s -o /dev/null -w '%{http_code}' https://sondangtesla.duckdns.org/
+200
+
+## Webhook dengan token (Header Auth)
+$ curl -X POST https://sondangtesla.duckdns.org/webhook/order-created -H 'X-H8Mart-Token: <TOKEN>' -d @fixtures/event-order-created-stok-habis.json
+{"item":[{"sku":"SKU-007","diminta":1,"tersedia":0}],"alasan":"stok_habis","status":"ditolak"} [HTTP 409]
+
+## Webhook tanpa token / token salah -> ditolak
+$ curl -X POST https://sondangtesla.duckdns.org/webhook/order-created   (tanpa header token)
+[HTTP 403]
+$ curl -X POST https://sondangtesla.duckdns.org/webhook/kompensasi-refund   (tanpa header token)
+[HTTP 403]
+$ curl -X POST https://sondangtesla.duckdns.org/webhook/asisten-merchant   (tanpa header token)
+[HTTP 403]
+$ curl -X POST https://sondangtesla.duckdns.org/webhook/order-created -H 'X-H8Mart-Token: salah'
+[HTTP 403]
+
+## Endpoint MCP diblokir Caddy (tidak dibuka ke internet)
+$ curl https://sondangtesla.duckdns.org/mcp/h8mart-tools
+MCP hanya untuk workflow internal [HTTP 403]
+$ curl https://sondangtesla.duckdns.org/mcp-test/h8mart-tools
+MCP hanya untuk workflow internal [HTTP 403]
+$ curl https://sondangtesla.duckdns.org/mcp-server/http
+MCP hanya untuk workflow internal [HTTP 403]
+
+## Port service lain tidak terjangkau dari internet
+$ curl -m 5 http://sondangtesla.duckdns.org:5432  ->  tidak terjangkau (timeout/ditolak)
+$ curl -m 5 http://sondangtesla.duckdns.org:5440  ->  tidak terjangkau (timeout/ditolak)
+$ curl -m 5 http://sondangtesla.duckdns.org:5690  ->  tidak terjangkau (timeout/ditolak)
+$ curl -m 5 http://sondangtesla.duckdns.org:8080  ->  tidak terjangkau (timeout/ditolak)
+$ curl -m 5 http://sondangtesla.duckdns.org:3011  ->  tidak terjangkau (timeout/ditolak)

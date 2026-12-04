@@ -1,6 +1,6 @@
 # 01 · BRD Ringkas + Process Map As-Is / To-Be · H8Mart Quick-Commerce Ops
 
-**Nama:**
+**Nama: Sondang Tesla**
 
 Angka di dokumen ini diambil dari data seed: 90 hari (30 Agu–27 Nov 2026), 12 merchant, 12.540 order. Kode keputusan D1–D7 sama dengan tabel keputusan di [dokumen 02](02-desain-solusi-roi.md#2-keputusan-pendekatan-per-titik-keputusan-rule-based-vs-ai-driven).
 

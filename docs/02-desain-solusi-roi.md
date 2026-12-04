@@ -1,6 +1,6 @@
 # 02 · Desain Solusi + Solution Fit + ROI · H8Mart Quick-Commerce Ops
 
-**Nama:**
+**Nama: Sondang Tesla**
 **Workflow yang dibangun:** WF1 Stock Sync, Order Intake & Digest, WF2 Merchant Data Tools, WF3 Asisten AI Merchant (+ WF3b chat Telegram), WF4 Kompensasi & Refund, WF5 Reliability & Monitoring
 
 ## 1. Arsitektur 5 Workflow
